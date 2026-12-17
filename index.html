@@ -21,12 +21,6 @@ input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--li
 .hidden{display:none!important}.back{margin-bottom:13px}.hero{display:flex;gap:15px;align-items:center}.hero img,.hero .placeholder{width:112px;height:112px;border-radius:12px;flex:none;object-fit:cover}.hero h2{margin:0;font-size:22px}
 .ratings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.rating{background:#102219;border:1px solid var(--line);padding:10px;border-radius:10px}.rating span{display:block;color:var(--muted);font-size:12px;margin-bottom:6px}
 .distance-list{display:flex;flex-direction:column;gap:8px}.distance-item{display:grid;grid-template-columns:90px 1fr 42px;gap:8px;align-items:center;font-size:13px}.bar{height:13px;background:#0b1711;border-radius:8px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#8c743c,var(--gold));border-radius:8px}
-.distance-scale{margin:16px 0 4px}.distance-track{display:flex;width:100%;height:64px;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#0b1711}
-.distance-segment{min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:linear-gradient(155deg,#8c743c,#d8b86a);color:#18251d;border-right:2px solid #10251d;text-align:center;overflow:hidden;padding:3px 1px}
-.distance-segment strong{font-size:16px;line-height:1}.distance-segment small{font-size:10px;line-height:1.15;white-space:normal;overflow-wrap:anywhere}
-.distance-gap{height:100%;background:repeating-linear-gradient(135deg,#14251c,#14251c 5px,#1c3025 5px,#1c3025 10px)}
-.distance-axis{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-top:6px}
-
 .empty{text-align:center;color:var(--muted);padding:38px 10px}.photo-preview{width:100%;max-height:210px;object-fit:contain;background:#0c1812;border-radius:10px;margin-top:10px}
 @media(max-width:420px){.ratings{grid-template-columns:1fr 1fr}}
 </style></head><body>
@@ -58,25 +52,7 @@ function buildInputs(id,items,prefix,obj={}){$(id).innerHTML=items.map((x,i)=>ra
 function addDistanceRow(d={}){let el=document.createElement('div');el.className='row distance-row';el.style.margin='9px 0';el.innerHTML=`<input type="number" min="0" max="5000" placeholder="開始 m" class="from" value="${esc(d.from)}"><input type="number" min="1" max="5000" placeholder="終了 m" class="to" value="${esc(d.to)}"><select class="dist-rank"><option value="">ランク</option>${ranks.map(r=>`<option ${r===d.rank?'selected':''}>${r}</option>`).join('')}</select><button type="button" class="danger small remove-distance">×</button>`;$('distanceInputs').appendChild(el);el.querySelector('button').onclick=()=>el.remove()}
 function resetForm(h=null){editingId=h?.id||null;photoData=h?.photo||'';$('formTitle').textContent=h?'競走馬を編集':'競走馬を登録';$('name').value=h?.name||'';$('sex').value=h?.sex||'';$('color').value=h?.color||'';buildInputs('surfaceInputs',surfaces,'surface',h?.surface||{});buildInputs('styleInputs',styles,'style',h?.style||{});buildInputs('abilityInputs',abilities,'ability',h?.ability||{});$('distanceInputs').innerHTML='';(h?.distances?.length?h.distances:[{}]).forEach(addDistanceRow);$('photo').value='';$('photoPreview').src=photoData;$('photoPreview').classList.toggle('hidden',!photoData);show('formView')}
 function collect(){let distances=[...document.querySelectorAll('.distance-row')].map(r=>({from:r.querySelector('.from').value,to:r.querySelector('.to').value,rank:r.querySelector('.dist-rank').value})).filter(d=>d.from||d.to||d.rank);for(let d of distances)if(!d.from||!d.to||+d.from>=+d.to)throw Error('距離区間は開始距離より終了距離を大きくしてください。');distances.sort((a,b)=>+a.from-+b.from);for(let i=1;i<distances.length;i++)if(+distances[i].from<+distances[i-1].to)throw Error('距離区間が重複しています。');let vals=(p,items)=>Object.fromEntries(items.map((x,i)=>[x,$(p+i).value]).filter(x=>x[1]));return{name:$('name').value.trim(),sex:$('sex').value,color:$('color').value.trim(),photo:photoData,surface:vals('surface',surfaces),style:vals('style',styles),ability:vals('ability',abilities),distances}}
-function showDetail(id){
- let h=horses.find(x=>x.id===id);if(!h)return;currentId=id;
- let ratings=(title,obj)=>`<div class="section"><h2>${title}</h2><div class="ratings">${Object.entries(obj||{}).map(([k,v])=>`<div class="rating"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join('')||'<span class="muted">未設定</span>'}</div></div>`;
- let sorted=[...(h.distances||[])].filter(d=>d.from!==''&&d.to!==''&&Number(d.to)>Number(d.from)).sort((a,b)=>Number(a.from)-Number(b.from));
- let dist='未設定';
- if(sorted.length){
-   const min=Number(sorted[0].from), max=Math.max(...sorted.map(d=>Number(d.to))), span=max-min;
-   let cursor=min, parts='';
-   for(const d of sorted){
-     const from=Number(d.from),to=Number(d.to);
-     if(from>cursor)parts+=`<div class="distance-gap" style="flex:0 0 ${(from-cursor)/span*100}%"></div>`;
-     parts+=`<div class="distance-segment" style="flex:0 0 ${(to-from)/span*100}%" title="${from}–${to}m ${esc(d.rank||'未設定')}"><strong>${esc(d.rank||'—')}</strong><small>${from}–${to}m</small></div>`;
-     cursor=Math.max(cursor,to);
-   }
-   dist=`<div class="distance-scale"><div class="distance-track">${parts}</div><div class="distance-axis"><span>${min}m</span><span>${max}m</span></div></div>`;
- }
- $('detailContent').innerHTML=`<div class="hero">${h.photo?`<img src="${h.photo}">`:'<div class="placeholder">♞</div>'}<div><h2>${esc(h.name)}</h2><div class="muted">${esc([h.sex,h.color].filter(Boolean).join('・'))}</div></div></div>${ratings('馬場適性',h.surface)}${ratings('脚質適性',h.style)}<div class="section"><h2>距離適性</h2>${dist}</div>${ratings('能力値',h.ability)}`;
- show('detailView')
-}
+function showDetail(id){let h=horses.find(x=>x.id===id);if(!h)return;currentId=id;let ratings=(title,obj)=>`<div class="section"><h2>${title}</h2><div class="ratings">${Object.entries(obj||{}).map(([k,v])=>`<div class="rating"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join('')||'<span class="muted">未設定</span>'}</div></div>`;let dist=h.distances?.length?`<div class="distance-list">${h.distances.map(d=>`<div class="distance-item"><span>${d.from}–${d.to}m</span><div class="bar"><i style="width:${Math.max(3,(+d.to-+d.from)/3500*100)}%"></i></div><b>${esc(d.rank||'—')}</b></div>`).join('')}</div>`:'<span class="muted">未設定</span>';$('detailContent').innerHTML=`<div class="hero">${h.photo?`<img src="${h.photo}">`:'<div class="placeholder">♞</div>'}<div><h2>${esc(h.name)}</h2><div class="muted">${esc([h.sex,h.color].filter(Boolean).join('・'))}</div></div></div>${ratings('馬場適性',h.surface)}${ratings('脚質適性',h.style)}<div class="section"><h2>距離適性</h2>${dist}</div>${ratings('能力値',h.ability)}`;show('detailView')}
 $('addTop').onclick=()=>resetForm();$('search').oninput=renderList;$('addDistance').onclick=()=>addDistanceRow();$('cancelForm').onclick=$('cancelForm2').onclick=()=>{show('listView');renderList()};$('backList').onclick=()=>{show('listView');renderList()};$('editHorse').onclick=()=>resetForm(horses.find(h=>h.id===currentId));$('deleteHorse').onclick=()=>{if(confirm('この馬を削除しますか？')){horses=horses.filter(h=>h.id!==currentId);save();show('listView');renderList()}};
 $('photo').onchange=e=>{let f=e.target.files?.[0];if(!f)return;if(f.size>5*1024*1024){alert('写真は5MB以下にしてください。');e.target.value='';return}let r=new FileReader();r.onload=()=>{photoData=r.result;$('photoPreview').src=photoData;$('photoPreview').classList.remove('hidden')};r.readAsDataURL(f)};
 $('horseForm').onsubmit=e=>{e.preventDefault();try{let d=collect();if(!d.name)throw Error('馬名を入力してください。');let id=editingId||crypto.randomUUID();if(editingId)horses=horses.map(h=>h.id===id?{...h,...d}:h);else horses.push({id,...d});save();show('listView');renderList()}catch(err){alert(err.message)}};
